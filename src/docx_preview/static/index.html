@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Docx Preview</title>
+  <style>
+    :root {
+      --bg-canvas: #e9ecef;
+      --bg-toolbar: #ffffff;
+      --border-subtle: #d8dee4;
+      --text-primary: #1f2328;
+      --text-secondary: #59636e;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #991b1b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      height: 48px;
+      padding: 0 16px;
+      background: var(--bg-toolbar);
+      border-bottom: 1px solid var(--border-subtle);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .doc-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .file-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .page-count {
+      display: none;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--text-secondary);
+      font-size: 12px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .zoom-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      height: 30px;
+      padding: 0 10px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease;
+    }
+
+    .btn:hover {
+      background: #f3f4f6;
+    }
+
+    .btn:active {
+      background: #e5e7eb;
+    }
+
+    .btn-zoom-label {
+      min-width: 54px;
+      border-left: 1px solid var(--border-subtle);
+      border-right: 1px solid var(--border-subtle);
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    .btn-reload,
+    .btn-fit {
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 0 10px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .btn-fit.active {
+      border-color: var(--accent);
+      background: #eff6ff;
+      color: var(--accent);
+    }
+
+    .viewport {
+      padding: 24px 16px 48px;
+      overflow-x: auto;
+      min-height: calc(100vh - 48px);
+    }
+
+    #stage {
+      width: fit-content;
+      margin: 0 auto;
+    }
+
+    /* Override default docx-preview wrapper to blend cleanly with canvas */
+    #doc-container .docx-wrapper {
+      background: transparent !important;
+      padding: 0 !important;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    #doc-container .docx-wrapper > section.docx {
+      background: #ffffff;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+      margin-bottom: 0 !important;
+      border-radius: 2px;
+    }
+
+    .status-card {
+      max-width: 480px;
+      margin: 72px auto;
+      padding: 28px 24px;
+      background: #ffffff;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    .status-card.error {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      margin: 0 auto 14px;
+      border: 3px solid #dbeafe;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .status-title {
+      margin: 0 0 6px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .status-desc {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      word-break: break-word;
+    }
+
+    .status-card.error .status-desc {
+      color: var(--danger-text);
+      margin-bottom: 14px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 0 14px;
+      font-weight: 500;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="toolbar-left">
+      <span class="doc-badge">W</span>
+      <span id="file-name" class="file-name">Word 文档预览</span>
+      <span id="page-count" class="page-count"></span>
+    </div>
+    <div class="toolbar-right">
+      <button id="btn-fit" class="btn btn-fit active" type="button" title="自动适应侧栏宽度">适应宽度</button>
+      <div class="zoom-group" role="group" aria-label="缩放控制">
+        <button id="btn-zoom-out" class="btn" type="button" title="缩小 (Ctrl -)">−</button>
+        <button id="btn-zoom-reset" class="btn btn-zoom-label" type="button" title="重置为 100% (Ctrl 0)">100%</button>
+        <button id="btn-zoom-in" class="btn" type="button" title="放大 (Ctrl +)">+</button>
+      </div>
+      <button id="btn-reload" class="btn btn-reload" type="button" title="重新读取最新文档">刷新</button>
+    </div>
+  </header>
+
+  <main class="viewport">
+    <div id="loading-box" class="status-card">
+      <div class="spinner"></div>
+      <p class="status-title">正在解析并渲染文档…</p>
+      <p class="status-desc">离线本地渲染中，请稍候</p>
+    </div>
+
+    <div id="error-box" class="status-card error hidden">
+      <p class="status-title">文档加载失败</p>
+      <p id="error-message" class="status-desc"></p>
+      <button id="btn-retry" class="btn btn-primary" type="button">重新加载</button>
+    </div>
+
+    <div id="stage">
+      <div id="doc-container"></div>
+    </div>
+  </main>
+
+  <script src="/static/jszip.min.js"></script>
+  <script src="/static/docx-preview.min.js"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get("file") || params.get("token");
+      const fileName = params.get("name") || "document.docx";
+
+      const fileNameEl = document.getElementById("file-name");
+      const pageCountEl = document.getElementById("page-count");
+      const loadingBox = document.getElementById("loading-box");
+      const errorBox = document.getElementById("error-box");
+      const errorMsgEl = document.getElementById("error-message");
+      const stageEl = document.getElementById("stage");
+      const containerEl = document.getElementById("doc-container");
+      const viewportEl = document.querySelector(".viewport");
+
+      const fitBtn = document.getElementById("btn-fit");
+      const zoomOutBtn = document.getElementById("btn-zoom-out");
+      const zoomResetBtn = document.getElementById("btn-zoom-reset");
+      const zoomInBtn = document.getElementById("btn-zoom-in");
+      const reloadBtn = document.getElementById("btn-reload");
+      const retryBtn = document.getElementById("btn-retry");
+
+      fileNameEl.textContent = fileName;
+      document.title = fileName + " - Docx Preview";
+
+      let zoomLevel = 100;
+      let autoFit = true;
+      const MIN_ZOOM = 30;
+      const MAX_ZOOM = 200;
+      const ZOOM_STEP = 10;
+
+      function updateFitButton() {
+        fitBtn.classList.toggle("active", autoFit);
+      }
+
+      function applyZoom(nextZoom, isAuto = false) {
+        autoFit = isAuto;
+        zoomLevel = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(nextZoom)));
+        stageEl.style.zoom = zoomLevel + "%";
+        zoomResetBtn.textContent = zoomLevel + "%";
+        updateFitButton();
+      }
+
+      function getPaperWidth() {
+        const pages = containerEl.querySelectorAll(".docx-wrapper > section.docx");
+        let maxW = 0;
+        pages.forEach((p) => {
+          if (p.offsetWidth > maxW) maxW = p.offsetWidth;
+        });
+        return maxW || containerEl.offsetWidth || 0;
+      }
+
+      function fitToWidth() {
+        const paperWidth = getPaperWidth();
+        const availableWidth = viewportEl.clientWidth - 32;
+        if (paperWidth <= 0 || availableWidth <= 0) return;
+        const ratio = Math.min(1.0, availableWidth / paperWidth);
+        const pct = Math.max(MIN_ZOOM, Math.floor(ratio * 100));
+        applyZoom(pct, true);
+      }
+
+      fitBtn.addEventListener("click", () => {
+        autoFit = true;
+        fitToWidth();
+      });
+      zoomOutBtn.addEventListener("click", () => applyZoom(zoomLevel - ZOOM_STEP, false));
+      zoomInBtn.addEventListener("click", () => applyZoom(zoomLevel + ZOOM_STEP, false));
+      zoomResetBtn.addEventListener("click", () => applyZoom(100, false));
+
+      let resizeTimer = null;
+      function scheduleAutoFit() {
+        if (!autoFit) return;
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(fitToWidth, 60);
+      }
+      window.addEventListener("resize", scheduleAutoFit);
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(scheduleAutoFit).observe(viewportEl);
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        if (e.key === "=" || e.key === "+") {
+          e.preventDefault();
+          applyZoom(zoomLevel + ZOOM_STEP, false);
+        } else if (e.key === "-") {
+          e.preventDefault();
+          applyZoom(zoomLevel - ZOOM_STEP, false);
+        } else if (e.key === "0") {
+          e.preventDefault();
+          applyZoom(100, false);
+        }
+      });
+
+      function showLoading() {
+        loadingBox.classList.remove("hidden");
+        errorBox.classList.add("hidden");
+        containerEl.innerHTML = "";
+        pageCountEl.style.display = "none";
+      }
+
+      function showError(message) {
+        loadingBox.classList.add("hidden");
+        errorBox.classList.remove("hidden");
+        errorMsgEl.textContent = message;
+        pageCountEl.style.display = "none";
+      }
+
+      async function loadAndRender() {
+        if (!token) {
+          showError("缺少文档 token 参数（请通过 preview_docx 工具生成有效链接）。");
+          return;
+        }
+        if (typeof window.docx === "undefined" || typeof window.JSZip === "undefined") {
+          showError("本地静态渲染库加载失败（jszip.min.js 或 docx-preview.min.js 未就绪）。");
+          return;
+        }
+
+        showLoading();
+        try {
+          const res = await fetch(
+            "/api/docx/" + encodeURIComponent(token) + "?t=" + Date.now(),
+            { cache: "no-store" }
+          );
+          if (!res.ok) {
+            const detail = await res.text().catch(() => "");
+            throw new Error("HTTP " + res.status + (detail ? "：" + detail : ""));
+          }
+
+          const blob = await res.blob();
+          containerEl.innerHTML = "";
+          await window.docx.renderAsync(blob, containerEl, null, {
+            className: "docx",
+            inWrapper: true,
+            ignoreWidth: false,
+            ignoreHeight: false,
+            ignoreFonts: false,
+            breakPages: true,
+            renderHeaders: true,
+            renderFooters: true,
+            renderFootnotes: true,
+            renderEndnotes: true,
+            useBase64URL: true,
+          });
+
+          loadingBox.classList.add("hidden");
+          const pages = containerEl.querySelectorAll(".docx-wrapper > section.docx").length;
+          if (pages > 0) {
+            pageCountEl.textContent = pages + " 页";
+            pageCountEl.style.display = "inline-block";
+          }
+          requestAnimationFrame(() => {
+            if (autoFit) {
+              fitToWidth();
+            } else {
+              applyZoom(zoomLevel, false);
+            }
+          });
+        } catch (err) {
+          showError(err instanceof Error ? err.message : String(err));
+        }
+      }
+
+      reloadBtn.addEventListener("click", loadAndRender);
+      retryBtn.addEventListener("click", loadAndRender);
+
+      loadAndRender();
+    })();
+  </script>
+</body>
+</html>
