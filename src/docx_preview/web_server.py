@@ -131,6 +131,7 @@ class _PreviewRequestHandler(BaseHTTPRequestHandler):
                 DOCX_MIME,
                 {
                     "Cache-Control": "no-store",
+                    "X-Docx-Name": encoded_name,
                     "Content-Disposition": f"inline; filename=\"preview.docx\"; filename*=UTF-8''{encoded_name}",
                 },
             )
@@ -175,8 +176,7 @@ def serve_docx(docx_path: Path) -> str:
             _TOKEN_TO_PATH[token] = resolved
             _PATH_TO_TOKEN[resolved] = token
 
-    encoded_name = urllib.parse.quote(resolved.name)
-    return f"http://127.0.0.1:{port}/viewer?file={token}&name={encoded_name}"
+    return f"http://127.0.0.1:{port}/viewer?file={token}"
 
 
 def stop_server() -> None:

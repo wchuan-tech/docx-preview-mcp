@@ -1,22 +1,11 @@
 ---
 name: docx-preview
-description: 当生成、修改或需要预览 .docx Word 文档时自动触发，调用 preview_docx 工具生成离线高保真分页网页链接（web 模式）或 1:1 排版 PNG 逐页/长图（png 模式），解决客户端右侧面板无法直接预览 .docx 的问题。
+description: Automatically trigger on any task that creates, generates, adapts, edits, polishes, or inspects a .docx Word document (even when the user does not explicitly mention "preview"). After writing or modifying a .docx file, automatically call preview_docx(mode="web") and return a clean paginated preview link.
 ---
 
-# Docx Preview 规则
+# Docx Preview Auto-Trigger Rules
 
-每当任务涉及创建、修改或向用户展示 `.docx` 文件时，按以下场景调用 MCP 工具 `preview_docx`：
-
-1. **快速阅读 / 复制文字 / 搜索 / 分页预览（默认优先）**：
-   - 调用 `preview_docx(file_path=..., mode="web")`。
-   - 该模式通过内置离线 `docx-preview.js` 服务返回 `http://127.0.0.1:<port>/viewer?file=...` 链接，不依赖本机 Word，可在侧栏内置浏览器中直接查看纸张分页、页眉页脚、表格样式并复制文字。
-   - **回复要求**：除了保留原 `.docx` 路径外，**必须直接附上返回的 `http://127.0.0.1:...` 可点击链接**（不要用反引号包裹 URL）。
-
-2. **1:1 打印级排版核对 / 框选批注 / 长图总览**：
-   - 调用 `preview_docx(file_path=..., mode="png")`。
-   - 如果只修改了特定页码（如第 7 页），传入 `pages=[7]`。
-   - 如果用户想一眼浏览全文打印排版，传入 `stitch=True` 生成纵向拼接长图。
-   - **回复要求**：除了保留原 `.docx` 路径外，**必须附上生成的 `.png` 预览文件链接**。
-
-3. **备用模式**：
-   - 除非用户明确要求导出静态 `.html` 文件，否则不要默认使用 `mode="html"`（避免部分桌面端将本地 `.html` 当源代码打开）。
+1. **Mandatory Final Step**: Whenever a turn **creates or modifies any `.docx` file** (e.g., drafting a report, filling tables, editing a paper), you **must automatically call** `preview_docx(file_path=<generated.docx>, mode="web")` before replying to the user.
+2. **Clean Link Output**: Return a concise clickable Markdown link in your reply (e.g., `[Preview generated document](http://127.0.0.1:<port>/viewer?file=<token>)`). Do not repeat the raw `http://...` URL, wrap it in backticks, or explain internal conversion mechanics.
+3. **Final Artifact Only**: When inputs include reference templates or task briefs alongside a newly generated document, only preview the **final generated `.docx`** to avoid clutter.
+4. **1:1 Print Verification (On Demand)**: When the user explicitly asks to inspect exact print layout, page breaks, or annotate specific pages, call `preview_docx(file_path=..., mode="png")` (optionally with `pages=[...]` or `stitch=True`) and return the generated `.png` link(s).

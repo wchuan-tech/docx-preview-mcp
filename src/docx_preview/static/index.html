@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -247,31 +247,31 @@
   <header class="toolbar">
     <div class="toolbar-left">
       <span class="doc-badge">W</span>
-      <span id="file-name" class="file-name">Word 文档预览</span>
+      <span id="file-name" class="file-name">Document Preview</span>
       <span id="page-count" class="page-count"></span>
     </div>
     <div class="toolbar-right">
-      <button id="btn-fit" class="btn btn-fit active" type="button" title="自动适应侧栏宽度">适应宽度</button>
-      <div class="zoom-group" role="group" aria-label="缩放控制">
-        <button id="btn-zoom-out" class="btn" type="button" title="缩小 (Ctrl -)">−</button>
-        <button id="btn-zoom-reset" class="btn btn-zoom-label" type="button" title="重置为 100% (Ctrl 0)">100%</button>
-        <button id="btn-zoom-in" class="btn" type="button" title="放大 (Ctrl +)">+</button>
+      <button id="btn-fit" class="btn btn-fit active" type="button" title="Fit document to viewport width">Fit Width</button>
+      <div class="zoom-group" role="group" aria-label="Zoom controls">
+        <button id="btn-zoom-out" class="btn" type="button" title="Zoom out (Ctrl -)">−</button>
+        <button id="btn-zoom-reset" class="btn btn-zoom-label" type="button" title="Reset to 100% (Ctrl 0)">100%</button>
+        <button id="btn-zoom-in" class="btn" type="button" title="Zoom in (Ctrl +)">+</button>
       </div>
-      <button id="btn-reload" class="btn btn-reload" type="button" title="重新读取最新文档">刷新</button>
+      <button id="btn-reload" class="btn btn-reload" type="button" title="Reload latest document">Refresh</button>
     </div>
   </header>
 
   <main class="viewport">
     <div id="loading-box" class="status-card">
       <div class="spinner"></div>
-      <p class="status-title">正在解析并渲染文档…</p>
-      <p class="status-desc">离线本地渲染中，请稍候</p>
+      <p class="status-title">Loading...</p>
+      <p class="status-desc">Rendering document locally</p>
     </div>
 
     <div id="error-box" class="status-card error hidden">
-      <p class="status-title">文档加载失败</p>
+      <p class="status-title">Failed to load document</p>
       <p id="error-message" class="status-desc"></p>
-      <button id="btn-retry" class="btn btn-primary" type="button">重新加载</button>
+      <button id="btn-retry" class="btn btn-primary" type="button">Retry</button>
     </div>
 
     <div id="stage">
@@ -285,7 +285,6 @@
     (function () {
       const params = new URLSearchParams(window.location.search);
       const token = params.get("file") || params.get("token");
-      const fileName = params.get("name") || "document.docx";
 
       const fileNameEl = document.getElementById("file-name");
       const pageCountEl = document.getElementById("page-count");
@@ -303,8 +302,20 @@
       const reloadBtn = document.getElementById("btn-reload");
       const retryBtn = document.getElementById("btn-retry");
 
-      fileNameEl.textContent = fileName;
-      document.title = fileName + " - Docx Preview";
+      function updateDocumentName(rawHeader) {
+        if (!rawHeader) return;
+        let decoded = rawHeader;
+        try {
+          decoded = decodeURIComponent(rawHeader);
+        } catch (_) {
+          // Fallback to raw header value
+        }
+        if (decoded) {
+          fileNameEl.textContent = decoded;
+          fileNameEl.title = decoded;
+          document.title = decoded + " - Docx Preview";
+        }
+      }
 
       let zoomLevel = 100;
       let autoFit = true;
@@ -391,11 +402,11 @@
 
       async function loadAndRender() {
         if (!token) {
-          showError("缺少文档 token 参数（请通过 preview_docx 工具生成有效链接）。");
+          showError("Missing document token parameter (please generate a valid link via preview_docx).");
           return;
         }
         if (typeof window.docx === "undefined" || typeof window.JSZip === "undefined") {
-          showError("本地静态渲染库加载失败（jszip.min.js 或 docx-preview.min.js 未就绪）。");
+          showError("Failed to load local rendering libraries (jszip.min.js or docx-preview.min.js).");
           return;
         }
 
@@ -407,8 +418,10 @@
           );
           if (!res.ok) {
             const detail = await res.text().catch(() => "");
-            throw new Error("HTTP " + res.status + (detail ? "：" + detail : ""));
+            throw new Error("HTTP " + res.status + (detail ? ": " + detail : ""));
           }
+
+          updateDocumentName(res.headers.get("X-Docx-Name"));
 
           const blob = await res.blob();
           containerEl.innerHTML = "";
@@ -429,7 +442,7 @@
           loadingBox.classList.add("hidden");
           const pages = containerEl.querySelectorAll(".docx-wrapper > section.docx").length;
           if (pages > 0) {
-            pageCountEl.textContent = pages + " 页";
+            pageCountEl.textContent = pages === 1 ? "1 page" : pages + " pages";
             pageCountEl.style.display = "inline-block";
           }
           requestAnimationFrame(() => {
