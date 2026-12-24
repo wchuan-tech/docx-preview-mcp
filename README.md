@@ -55,7 +55,7 @@ When an AI agent generates or edits a `.docx` document inside a desktop AI app, 
 ### 快速开始
 
 ```bash
-git clone https://github.com/<your-username>/docx-preview-mcp.git
+git clone https://github.com/wchuan-tech/docx-preview-mcp.git
 cd docx-preview-mcp
 uv sync
 ```
@@ -140,7 +140,7 @@ uv run python -c "import docx_preview.server; print('OK')"
 ### Installation
 
 ```bash
-git clone https://github.com/<your-username>/docx-preview-mcp.git
+git clone https://github.com/wchuan-tech/docx-preview-mcp.git
 cd docx-preview-mcp
 uv sync
 uv run python -c "import docx_preview.server; print('OK')"
