@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="docBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="badgeBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <!-- Document body with ~10% margin -->
+  <path d="M26 16h48l24 24v64a8 8 0 0 1-8 8H26a8 8 0 0 1-8-8V24a8 8 0 0 1 8-8z" fill="url(#docBg)"/>
+  <!-- Folded corner -->
+  <path d="M74 16v20a4 4 0 0 0 4 4h20z" fill="#93C5FD"/>
+  <!-- Stylized "W" mark -->
+  <path d="M32 52h9l5 22 6-22h8l6 22 5-22h9l-9 36h-9l-6-21-6 21h-9z" fill="#FFFFFF"/>
+  <!-- Preview eye badge -->
+  <circle cx="92" cy="92" r="22" fill="url(#badgeBg)" stroke="#FFFFFF" stroke-width="4"/>
+  <path d="M79 92s5-10 13-10 13 10 13 10-5 10-13 10-13-10-13-10z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="92" cy="92" r="4" fill="#FFFFFF"/>
+</svg>

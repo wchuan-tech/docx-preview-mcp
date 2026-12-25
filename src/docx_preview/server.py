@@ -6,7 +6,7 @@ except ImportError:
     from mcp.server.fastmcp import FastMCP as MCPServer
 
 from docx_preview.converter import to_html, to_png_pages
-from docx_preview.web_server import serve_docx
+from docx_preview.web_server import serve_docx, validate_docx_file
 
 mcp = MCPServer("docx-preview")
 
@@ -36,10 +36,6 @@ def preview_docx(
         dpi: 仅 png 模式生效，清晰度默认 150
         out_dir: 仅 png / html 模式生效，输出目录（默认放在原文件同级的 .preview 文件夹下）
     """
-    docx_path = Path(file_path).resolve()
-    if not docx_path.exists():
-        return {"ok": False, "error": f"文件不存在: {docx_path}"}
-
     if mode not in ("web", "png", "html"):
         return {
             "ok": False,
@@ -47,6 +43,8 @@ def preview_docx(
         }
 
     try:
+        docx_path = validate_docx_file(Path(file_path))
+
         if mode == "web":
             url = serve_docx(docx_path)
             return {"ok": True, "mode": "web", "url": url}

@@ -1,6 +1,6 @@
 [project]
 name = "docx-preview-mcp"
-version = "0.2.0"
+version = "0.2.1"
 description = "Preview .docx files as offline paginated HTML (docx-preview.js), 1:1 PNG pages, stitched long image, or static HTML in AI desktop apps via MCP & Agent Skills."
 readme = "README.md"
 requires-python = ">=3.10"

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "docx-preview": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "${PLUGIN_ROOT}",
+        "run",
+        "docx-preview-mcp"
+      ]
+    }
+  }
+}

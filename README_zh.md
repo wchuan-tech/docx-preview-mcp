@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-0.2.0-0EA5E9" alt="Version 0.2.0" />
+  <img src="https://img.shields.io/badge/Version-0.2.1-0EA5E9" alt="Version 0.2.1" />
   <img src="https://img.shields.io/badge/Python-%3E%3D3.10-3776AB?logo=python&logoColor=white" alt="Python >= 3.10" />
   <img src="https://img.shields.io/badge/MCP-Server-10B981" alt="MCP Server" />
   <img src="https://img.shields.io/badge/Agent-Skill-6366F1" alt="Agent Skill" />
@@ -36,7 +36,7 @@
 - **内置本地服务与简洁短链接**：MCP Server 内置轻量单例 HTTP 服务（仅绑定 `127.0.0.1` 随机空闲端口），返回极简短链 `http://127.0.0.1:<port>/viewer?file=<token>`，告别冗长的 URL 编码后缀，在 Antigravity 等桌面端侧栏点击即由内置浏览器渲染。
 - **`X-Docx-Name` 响应头传递中文文件名**：`GET /api/docx/<token>` 通过 `X-Docx-Name` 响应头传递 URL 编码后的真实文件名，前端自动解码并更新顶部工具栏标题与浏览器标签页标题。
 - **自动适应宽度与完整阅读体验**：基于 `ResizeObserver` 自动适应窄侧栏宽度（**Fit Width**），支持纸张边框与阴影、分页间隔、页眉页脚、表格样式、页数徽标、自由复制文字、`Ctrl+F` 搜索、`− / 100% / +` 缩放与一键 **Refresh** 实时刷新。
-- **安全 Token 隔离**：通过内存映射 `token -> Path`（`secrets.token_urlsafe(8)`）提供文件流，彻底隔离路径遍历风险，响应附带 `Cache-Control: no-store`。
+- **安全隔离与严格 CSP**：仅校验通过的常规 `.docx` 文件（<= 50 MB、ZIP 魔数、拒绝符号链接）可注册到 128 位随机 Token LRU 映射表（`secrets.token_urlsafe(16)`，最多保留 50 条）；强制校验 `Host` 请求头（仅放行 `127.0.0.1`/`localhost`），`/viewer` 启用严格 CSP 策略并分离外部脚本，阻断恶意文档外联请求，响应附带 `Cache-Control: no-store`。
 
 ### `web` 模式离线架构
 
@@ -141,11 +141,15 @@ uv run python -c "import docx_preview.server; print('OK')"
 
 ```text
 docx-preview-mcp/
+├── plugin.json
+├── mcp_config.json
 ├── pyproject.toml
 ├── LICENSE
 ├── README.md
 ├── README_zh.md
 ├── .gitignore
+├── assets/
+│   └── logo.svg
 ├── docs/
 │   └── images/
 │       ├── pain-point.png
@@ -162,6 +166,7 @@ docx-preview-mcp/
         ├── web_server.py
         └── static/
             ├── index.html
+            ├── viewer.js
             ├── jszip.min.js
             └── docx-preview.min.js
 ```

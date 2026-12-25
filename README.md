@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-0.2.0-0EA5E9" alt="Version 0.2.0" />
+  <img src="https://img.shields.io/badge/Version-0.2.1-0EA5E9" alt="Version 0.2.1" />
   <img src="https://img.shields.io/badge/Python-%3E%3D3.10-3776AB?logo=python&logoColor=white" alt="Python >= 3.10" />
   <img src="https://img.shields.io/badge/MCP-Server-10B981" alt="MCP Server" />
   <img src="https://img.shields.io/badge/Agent-Skill-6366F1" alt="Agent Skill" />
@@ -36,7 +36,7 @@ When an AI agent generates or edits a Word (`.docx`) document inside a desktop A
 - **Built-in Localhost Server & Clean Short URLs**: Starts a lightweight singleton daemon server bound strictly to `127.0.0.1` on an ephemeral port (`port=0`), returning a concise URL (`http://127.0.0.1:<port>/viewer?file=<token>`) with no noisy URL-encoded query strings.
 - **Unicode Filename via `X-Docx-Name` Header**: Sends the percent-encoded original filename in the `X-Docx-Name` response header on `GET /api/docx/<token>`, decoded cleanly in the viewer to display Chinese/Unicode filenames in the toolbar and browser tab title.
 - **Auto Fit-Width & Reading Controls**: Automatically fits page width to narrow sidebars via `ResizeObserver`, with **Fit Width**, zoom controls (`− / 100% / +`, `Ctrl + / - / 0`), **Refresh** (`Cache-Control: no-store`), page count badge, paper shadows, headers/footers, text selection/copy, and `Ctrl+F` search.
-- **Token-Scoped Security**: Maps random tokens (`secrets.token_urlsafe(8)`) to registered `.docx` paths in memory to prevent arbitrary file traversal.
+- **Token-Scoped Security & Strict CSP**: Maps 128-bit random tokens (`secrets.token_urlsafe(16)`, LRU capped at 50) to validated `.docx` regular files (<= 50 MB, ZIP magic bytes, no symlinks), enforces strict `Host` header checks (`127.0.0.1`/`localhost`) and strict Content-Security-Policy on `/viewer` with `Cache-Control: no-store`.
 
 ### Offline `web` Mode Architecture
 
@@ -141,11 +141,15 @@ Example `web` mode response:
 
 ```text
 docx-preview-mcp/
+├── plugin.json
+├── mcp_config.json
 ├── pyproject.toml
 ├── LICENSE
 ├── README.md
 ├── README_zh.md
 ├── .gitignore
+├── assets/
+│   └── logo.svg
 ├── docs/
 │   └── images/
 │       ├── pain-point.png
@@ -162,6 +166,7 @@ docx-preview-mcp/
         ├── web_server.py
         └── static/
             ├── index.html
+            ├── viewer.js
             ├── jszip.min.js
             └── docx-preview.min.js
 ```
