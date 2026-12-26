@@ -6,3 +6,4 @@ __pycache__/
 *.tmp
 dist/
 *.egg-info/
+ui-src/node_modules/

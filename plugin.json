@@ -1,8 +1,8 @@
 {
   "name": "docx-preview",
   "displayName": "Docx Preview",
-  "version": "0.2.1",
-  "description": "Preview .docx documents offline with high-fidelity paginated rendering (docx-preview.js), automatic Fit Width, and 1:1 Word-rendered PNG pages or stitched long images.",
+  "version": "0.3.0",
+  "description": "Click any .docx file to view it natively in the side pane or auto-preview generated Word reports from chat—zero local HTTP ports (offline docx-preview.js, Fit Width, theme sync, Word/Folder actions) plus 1:1 PNG export.",
   "author": {
     "name": "wchuan-tech",
     "url": "https://github.com/wchuan-tech"
@@ -11,8 +11,8 @@
   "repository": "https://github.com/wchuan-tech/docx-preview-mcp",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Preview this .docx document in the sidebar with paginated web mode",
-    "Edit this Word report and automatically open a fresh paginated preview link",
+    "Preview this .docx document directly in the side pane",
+    "Edit this Word report and automatically refresh the side-pane preview",
     "Export this .docx as 1:1 PNG pages and a vertically stitched long image to check print layout"
   ]
 }

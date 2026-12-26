@@ -5,13 +5,13 @@
 </p>
 
 <p align="center">
-  <strong>让桌面端 AI 工具（Antigravity、Claude Desktop、Cursor 等）直接预览 <code>.docx</code>：支持内置离线 <code>docx-preview.js</code> 高保真分页网页预览（<code>mode="web"</code>）、1:1 逐页 PNG / 纵向拼接长图（<code>mode="png"</code>）与静态 HTML（<code>mode="html"</code>），MCP + Agent Skill 双模式开箱即用。</strong>
+  <strong>基于 MCP Apps（<code>SEP-1865</code> + Antigravity <code>aux_pane</code>）在桌面端 AI 右侧分屏原生预览 <code>.docx</code>，零本地 HTTP 端口监听；同时向下兼容离线 <code>web</code> 分页预览、1:1 逐页 PNG / 纵向拼接长图与静态 HTML。</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-0.2.1-0EA5E9" alt="Version 0.2.1" />
+  <img src="https://img.shields.io/badge/Version-0.3.0-0EA5E9" alt="Version 0.3.0" />
   <img src="https://img.shields.io/badge/Python-%3E%3D3.10-3776AB?logo=python&logoColor=white" alt="Python >= 3.10" />
-  <img src="https://img.shields.io/badge/MCP-Server-10B981" alt="MCP Server" />
+  <img src="https://img.shields.io/badge/MCP-App%20%28SEP--1865%29-10B981" alt="MCP App SEP-1865" />
   <img src="https://img.shields.io/badge/Agent-Skill-6366F1" alt="Agent Skill" />
   <img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" />
 </p>
@@ -30,45 +30,50 @@
 
 ---
 
-## v0.2.0 新特性：`mode="web"` 离线高保真分页预览
+## v0.3.0 新特性：原生侧栏 MCP App（`aux_pane` + `type: "file"` 点击即看）
 
-- **零 Word 依赖、完全离线**：内置打包了 `jszip.min.js` 与 `docx-preview.min.js`，在浏览器端直接解析 `.docx` 原文件，Windows / macOS / Linux 均可秒开，无需外网 CDN，也无需安装 Microsoft Word。
-- **内置本地服务与简洁短链接**：MCP Server 内置轻量单例 HTTP 服务（仅绑定 `127.0.0.1` 随机空闲端口），返回极简短链 `http://127.0.0.1:<port>/viewer?file=<token>`，告别冗长的 URL 编码后缀，在 Antigravity 等桌面端侧栏点击即由内置浏览器渲染。
-- **`X-Docx-Name` 响应头传递中文文件名**：`GET /api/docx/<token>` 通过 `X-Docx-Name` 响应头传递 URL 编码后的真实文件名，前端自动解码并更新顶部工具栏标题与浏览器标签页标题。
-- **自动适应宽度与完整阅读体验**：基于 `ResizeObserver` 自动适应窄侧栏宽度（**Fit Width**），支持纸张边框与阴影、分页间隔、页眉页脚、表格样式、页数徽标、自由复制文字、`Ctrl+F` 搜索、`− / 100% / +` 缩放与一键 **Refresh** 实时刷新。
-- **安全隔离与严格 CSP**：仅校验通过的常规 `.docx` 文件（<= 50 MB、ZIP 魔数、拒绝符号链接）可注册到 128 位随机 Token LRU 映射表（`secrets.token_urlsafe(16)`，最多保留 50 条）；强制校验 `Host` 请求头（仅放行 `127.0.0.1`/`localhost`），`/viewer` 启用严格 CSP 策略并分离外部脚本，阻断恶意文档外联请求，响应附带 `Cache-Control: no-store`。
+- **直接点击 `.docx` 文件即看（`type: "file"` Custom File Viewer）**：额外注册专用文件视图入口 `view_docx_file`（声明 `extensions: [".docx"]`），在 Antigravity 中直接点击任意 `.docx` 文件即可在原生标签页中离线渲染（通过宿主不透明 `antigravity-file://` 资源读取，零端口、不暴露真实路径；超出宿主 10 MiB 限制时自动提示改用对话调用 `preview_docx` 支持高达 50 MB）。
+- **零本地 HTTP 端口监听（`mode="app"`，默认）**：通过 MCP Resource 暴露单文件完全离线 HTML（`ui://docx-preview/viewer.html`，约 700 KB，内置 `@modelcontextprotocol/ext-apps` + `jszip` + `docx-preview`）。`mode="app"` 下完全不启动 HTTP 线程、不监听任何本地端口，用户运行 Python 包也无需 Node 环境。
+- **原生右侧分屏标签页（`aux_pane`）**：在 Antigravity 中调用 `preview_docx` 后自动打开或刷新右侧 **Docx Preview** 标签页，并支持从右侧 `+` 号菜单直接打开查看最近预览文档。
+- **宿主主题融合与精修工具栏**：自动同步 Antigravity 浅色/深色主题变量（`applyHostStyleVariables`），顶部路径栏自动缩写 `~\` 并中间省略优先保留末尾目录与文件名（悬浮看全路径、点击一键复制并提示 `Copied`），纸张采用 `transform-origin: top center` 顶部居中缩放避免低倍率遮挡，提供自动 **Fit Width**、缩放控制（`− / 100% / +`、`Ctrl +/-/0`）、**刷新**、**用本机 Word 打开**与**打开所在文件夹**（`file` 模式下自动隐藏路径栏与本机路径按钮保持简洁）。
+- **安全边界与防 1 MiB 轨迹超限**：
+  - `preview_docx` 仅返回轻量元数据（`token`、`filename`、`path`、`size_bytes`）；前端 iframe 通过隐藏的 App-only 工具 `app_fetch_docx`（`visibility: ["app"]`）按需分块拉取 `.docx` 二进制流。
+  - 公共 `security.py` 统一执行 `.docx` 后缀、ZIP 魔数（`b"PK\x03\x04"`）、拒绝符号链接、`<= 50 MB` 体积上限与读取期 TOCTOU 复检；128 位随机 Token（`secrets.token_urlsafe(16)`）由线程安全 LRU 表管理（最多 50 条）。
+  - `app_open_external` 与 `app_reveal_in_folder` **仅接受已注册且通过校验的 token**，绝不接收任意路径，也不拼接 shell 命令。
+  - 前端运行于 Antigravity 原生隔离 iframe（默认 `default-src 'none'` 沙箱），全量使用 `textContent` / `replaceChildren()`，零 `innerHTML`。
 
-### `web` 模式离线架构
+### 原生 MCP App 架构（`aux_pane` 与 `type: "file"` 双模式）
 
 ```text
-Agent 调用 preview_docx(path, mode="web")
-   │
-   ▼
-web_server.py (仅监听 127.0.0.1:<空闲端口> 的守护线程)
-   ├── GET /viewer?file=<token>   ──▶ 返回本地 static/index.html 预览器
-   ├── GET /static/*.min.js       ──▶ 返回离线打包的 jszip + docx-preview
-   └── GET /api/docx/<token>      ──▶ 校验 token，实时读取 .docx 二进制流 + X-Docx-Name 响应头
-                                          │
-                                          ▼
-                            浏览器端 docx.renderAsync() 高保真分页渲染 + 自动适应宽度
+1) 对话自动预览 (aux_pane)                     2) 直接点击 .docx 文件 (type: "file")
+Agent 调用 preview_docx(path, mode="app")      用户点击 *.docx -> view_docx_file({file})
+   │                                              │
+   ├──▶ 校验 .docx + 注册 128-bit LRU token        └──▶ 宿主传入不透明 antigravity-file:// URI
+   └──▶ 返回轻量 structuredContent                        │
+          │                                               │
+          ▼                                               ▼
+Antigravity 侧栏渲染 ui://docx-preview/viewer.html（隔离沙箱 iframe，零本地 HTTP 端口）
+   ├── aux_pane 模式：app_fetch_docx(token) / app_open_external / app_reveal_in_folder
+   └── file 模式：    宿主 resources/read(antigravity-file://...) + 刷新
 ```
 
 ---
 
-## 三种预览模式对比
+## 四种预览模式对比
 
-| 模式 | 默认 | 依赖本机 Word | 渲染引擎 | 适用场景 |
-| :--- | :---: | :---: | :--- | :--- |
-| **`web`** | ✅ | 不需要 | 本地 HTTP + 离线 `docx-preview.js` | 侧栏内置浏览器高保真分页阅读、自动适应宽度、复制文字、搜索与实时刷新 |
-| **`png`** | — | 需要（Win/Mac） | `docx2pdf` + `PyMuPDF` (+ `Pillow`) | 1:1 打印级排版核对、指定页码导出、纵向拼接长图、图片框选批注 |
-| **`html`** | — | 不需要 | `mammoth` | 导出轻量静态 HTML 文件用于外部浏览器查看（备用） |
+| 模式 | 默认 | 本地 HTTP 端口 | 依赖本机 Word | 渲染引擎 | 适用场景 |
+| :--- | :---: | :---: | :---: | :--- | :--- |
+| **`app`** | ✅ | **无** | 不需要 | MCP App（`ui://` + `docx-preview.js`） | Antigravity 原生侧栏标签页预览、主题融合、Fit Width、刷新、用 Word 打开与定位文件夹 |
+| **`web`** | — | `127.0.0.1` | 不需要 | 加固 `ThreadingHTTPServer` + CSP + `docx-preview.js` | Cursor / Claude Desktop 等暂不支持 MCP Apps 客户端的浏览器短链兜底 |
+| **`png`** | — | 无 | 需要（Win/Mac） | `docx2pdf` + `PyMuPDF` (+ `Pillow`) | 1:1 打印级排版核对、指定页码导出、纵向拼接长图、图片框选批注 |
+| **`html`** | — | 无 | 不需要 | `mammoth` | 导出轻量静态 HTML 文件（备用） |
 
 ---
 
 ## 前置条件
 
-- Python >= 3.10 与 [`uv`](https://docs.astral.sh/uv/)
-- 仅 `png` 模式需要本机安装 **Microsoft Word**（`web` 与 `html` 模式完全不需要 Word）
+- Python >= 3.10 与 [`uv`](https://docs.astral.sh/uv/)（运行期不需要 Node.js，`app_viewer.html` 已预打包）
+- 仅 `png` 模式需要本机安装 **Microsoft Word**（`app`、`web`、`html` 模式均不依赖 Word）
 
 ## 快速开始
 
@@ -84,11 +89,25 @@ uv sync
 uv run python -c "import docx_preview.server; print('OK')"
 ```
 
+（可选，仅修改前端 UI 时需要）重新构建 `src/docx_preview/static/app_viewer.html`：
+
+```bash
+cd ui-src && npm install && npm run build
+```
+
 ---
 
-## MCP 客户端配置
+## 插件与 MCP 客户端配置
 
-将以下配置添加到客户端的 MCP 配置文件（例如 Antigravity 插件 `mcp_config.json`、Claude Desktop `claude_desktop_config.json` 或 Cursor MCP 设置），并将路径替换为你的实际绝对路径：
+### Antigravity 官方插件格式（推荐）
+
+仓库根目录已包含标准 `plugin.json`、`mcp_config.json`（使用 `${PLUGIN_ROOT}`，无硬编码路径）、`assets/logo.svg` 与 `skills/docx-preview/SKILL.md`：
+
+```bash
+agy plugin validate --strict .
+```
+
+### 通用 MCP 客户端配置
 
 ```json
 {
@@ -106,32 +125,29 @@ uv run python -c "import docx_preview.server; print('OK')"
 }
 ```
 
-> Windows 路径示例：`"C:/develop/P/docx-preview-mcp"`（推荐使用正斜杠 `/` 避免 JSON 转义问题）。
-
-## Agent Skill 接入
-
-将仓库中的 `skills/docx-preview/` 复制到你的 Agent Skills 目录（或对应插件的 `skills/` 目录），并保持上方 `docx-preview` MCP Server 开启。此后只要在对话中生成或修改 `.docx` 文档，Agent 就会在收尾时自动调用 `preview_docx(mode="web")` 并附上简洁的可点击 Markdown 预览链接。
-
 ---
 
 ## MCP 工具参考：`preview_docx`
 
 | 参数 | 类型 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `file_path` | `string` | 必填 | `.docx` 文件路径（绝对或相对路径） |
-| `mode` | `"web" \| "png" \| "html"` | `"web"` | `web` 为离线分页网页预览；`png` 为 1:1 逐页/长图；`html` 为静态 HTML |
-| `pages` | `list[int] \| null` | `null` | 仅 `png` 模式生效，指定页码（从 1 开始，如 `[1, 7]`）；不传则导出全部页 |
-| `stitch` | `boolean` | `false` | 仅 `png` 模式生效，设为 `true` 时额外生成一张纵向拼接长图 |
+| `file_path` | `string \| null` | `null` | `.docx` 文件路径（从侧栏 `+` 号打开时可留空） |
+| `mode` | `"app" \| "web" \| "png" \| "html"` | `"app"` | `app` 为原生侧栏 MCP App；`web` 为本地短链兜底；`png` 为 1:1 逐页/长图；`html` 为静态 HTML |
+| `pages` | `list[int] \| null` | `null` | 仅 `png` 模式生效，指定页码（从 1 开始，如 `[1, 7]`） |
+| `stitch` | `boolean` | `false` | 仅 `png` 模式生效，设为 `true` 时额外生成纵向拼接长图 |
 | `dpi` | `integer` | `150` | 仅 `png` 模式生效，PNG 输出分辨率 |
 | `out_dir` | `string \| null` | `null` | 仅 `png` / `html` 模式生效，默认输出在原文件同级 `.preview/` |
 
-`web` 模式返回示例：
+`app` 模式返回示例：
 
 ```json
 {
   "ok": true,
-  "mode": "web",
-  "url": "http://127.0.0.1:59586/viewer?file=o7cKSf5zz3w"
+  "mode": "app",
+  "token": "fpOZPtshJy5eBn2ILTZ7ww",
+  "filename": "report.docx",
+  "path": "/path/to/report.docx",
+  "size_bytes": 42180
 }
 ```
 
@@ -158,13 +174,21 @@ docx-preview-mcp/
 ├── skills/
 │   └── docx-preview/
 │       └── SKILL.md
+├── ui-src/                     # 仅开发构建期使用的 MCP App 前端源码
+│   ├── package.json
+│   ├── build.mjs
+│   └── src/
+│       ├── template.html
+│       └── app.js
 └── src/
     └── docx_preview/
         ├── __init__.py
+        ├── security.py         # 公共 .docx 校验与 128-bit LRU token 注册表
         ├── converter.py
-        ├── server.py
-        ├── web_server.py
+        ├── server.py           # MCP 工具与 ui://docx-preview/viewer.html 资源
+        ├── web_server.py       # 加固版 localhost HTTP 兜底（mode="web"）
         └── static/
+            ├── app_viewer.html # 预打包的完全离线单文件 MCP App
             ├── index.html
             ├── viewer.js
             ├── jszip.min.js
@@ -175,5 +199,5 @@ docx-preview-mcp/
 
 ## 致谢与开源协议
 
-- 浏览器端 `.docx` 渲染由 [docx-preview](https://github.com/VolodymyrBaydalka/docxjs)（MIT）与 [JSZip](https://stuk.github.io/jszip/)（MIT）提供支持。
+- 浏览器端 `.docx` 渲染由 [docx-preview](https://github.com/VolodymyrBaydalka/docxjs)（MIT）、[JSZip](https://stuk.github.io/jszip/)（MIT）与 [@modelcontextprotocol/ext-apps](https://github.com/modelcontextprotocol/ext-apps) 提供支持。
 - 本项目基于 [MIT License](LICENSE) 开源。

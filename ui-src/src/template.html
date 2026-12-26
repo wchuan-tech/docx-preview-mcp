@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Docx Preview</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --dp-bg-canvas: var(--color-background-secondary, #eef1f5);
+      --dp-bg-toolbar: var(--color-background-primary, #ffffff);
+      --dp-bg-subbar: var(--color-background-tertiary, #f8fafc);
+      --dp-bg-hover: var(--color-background-tertiary, #f1f5f9);
+      --dp-border: var(--color-border-primary, #d8dee4);
+      --dp-text: var(--color-text-primary, #1f2328);
+      --dp-text-muted: var(--color-text-secondary, #59636e);
+      --dp-accent: var(--color-text-info, #2563eb);
+      --dp-accent-soft: var(--color-background-info, rgba(37, 99, 235, 0.12));
+      --dp-danger-bg: var(--color-background-danger, #fef2f2);
+      --dp-danger-border: var(--color-border-danger, #fecaca);
+      --dp-danger-text: var(--color-text-danger, #b91c1c);
+      --dp-font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--dp-bg-canvas);
+      color: var(--dp-text);
+      font-family: var(--dp-font);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+    }
+
+    .header-wrap {
+      flex-shrink: 0;
+      background: var(--dp-bg-toolbar);
+      border-bottom: 1px solid var(--dp-border);
+      z-index: 100;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 44px;
+      padding: 6px 12px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 180px;
+    }
+
+    .doc-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .file-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .pill {
+      display: none;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--dp-bg-hover);
+      border: 1px solid var(--dp-border);
+      color: var(--dp-text-muted);
+      font-size: 11.5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .zoom-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--dp-border);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--dp-bg-toolbar);
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--dp-text);
+      height: 28px;
+      padding: 0 8px;
+      font-size: 12.5px;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--dp-bg-hover);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-outline {
+      border: 1px solid var(--dp-border);
+      border-radius: 6px;
+      background: var(--dp-bg-toolbar);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .btn-icon {
+      width: 28px;
+      padding: 0;
+    }
+
+    .btn-fit.active {
+      border-color: var(--dp-accent);
+      background: var(--dp-accent-soft);
+      color: var(--dp-accent);
+    }
+
+    .btn-zoom-label {
+      min-width: 48px;
+      border-left: 1px solid var(--dp-border);
+      border-right: 1px solid var(--dp-border);
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    .btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 30px;
+      padding: 3px 12px;
+      background: var(--dp-bg-subbar);
+      border-top: 1px solid var(--dp-border);
+      font-size: 12px;
+      color: var(--dp-text-muted);
+    }
+
+    .subbar.hidden {
+      display: none !important;
+    }
+
+    .path-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .file-path {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: inherit;
+      padding: 2px 5px;
+      margin: -2px -5px;
+      border-radius: 4px;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: left;
+      cursor: pointer;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .file-path:hover {
+      background: var(--dp-bg-hover);
+      color: var(--dp-text);
+    }
+
+    .file-size {
+      flex-shrink: 0;
+      font-size: 11px;
+      opacity: 0.85;
+    }
+
+    .subbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .toast {
+      font-size: 11.5px;
+      color: var(--dp-accent);
+      font-weight: 500;
+      white-space: nowrap;
+      margin-right: 4px;
+    }
+
+    .toolbar-toast {
+      font-size: 11.5px;
+      color: var(--dp-accent);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .viewport {
+      flex: 1;
+      overflow: auto;
+      padding: 24px 16px 48px;
+    }
+
+    #stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    #scale-box {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    #doc-container {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform-origin: top center;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* Keep rendered Word paper crisp white in both light & dark themes */
+    #doc-container .docx-wrapper {
+      background: transparent !important;
+      padding: 0 !important;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    #doc-container .docx-wrapper > section.docx {
+      background: #ffffff;
+      color: #000000;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+      margin-bottom: 0 !important;
+      border-radius: 2px;
+    }
+
+    .status-card {
+      max-width: 460px;
+      margin: 48px auto;
+      padding: 26px 22px;
+      background: var(--dp-bg-toolbar);
+      border: 1px solid var(--dp-border);
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+
+    .status-card.error {
+      background: var(--dp-danger-bg);
+      border-color: var(--dp-danger-border);
+      color: var(--dp-danger-text);
+    }
+
+    .skeleton-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 16px auto 0;
+      max-width: 320px;
+    }
+
+    .skeleton-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--dp-border);
+      opacity: 0.55;
+      animation: pulse 1.3s ease-in-out infinite;
+    }
+
+    .skeleton-bar.short {
+      width: 68%;
+      margin: 0 auto;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.75; }
+    }
+
+    .spinner {
+      width: 26px;
+      height: 26px;
+      margin: 0 auto 12px;
+      border: 3px solid var(--dp-border);
+      border-top-color: var(--dp-accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .status-title {
+      margin: 0 0 6px;
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    .status-desc {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--dp-text-muted);
+      word-break: break-word;
+      line-height: 1.5;
+    }
+
+    .status-card.error .status-desc {
+      color: var(--dp-danger-text);
+      margin-bottom: 14px;
+    }
+
+    .btn-primary {
+      background: var(--dp-accent);
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 0 14px;
+      font-weight: 500;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      opacity: 0.9;
+      background: var(--dp-accent);
+    }
+
+    .recent-list {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+    }
+
+    .recent-item {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--dp-border);
+      background: var(--dp-bg-subbar);
+      color: var(--dp-text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: left;
+      font-family: inherit;
+    }
+
+    .recent-item:hover {
+      border-color: var(--dp-accent);
+      background: var(--dp-accent-soft);
+    }
+
+    .recent-item-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .recent-item-path {
+      font-size: 11px;
+      color: var(--dp-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="header-wrap">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <span class="doc-badge">W</span>
+          <span id="file-name" class="file-name">Docx Preview</span>
+          <span id="page-count" class="pill"></span>
+          <span id="toolbar-toast" class="toolbar-toast hidden"></span>
+        </div>
+        <div class="toolbar-right">
+          <button id="btn-fit" class="btn btn-outline btn-fit active" type="button" title="Fit document to side pane width">Fit Width</button>
+          <div class="zoom-group" role="group" aria-label="Zoom controls">
+            <button id="btn-zoom-out" class="btn" type="button" title="Zoom out (Ctrl -)">−</button>
+            <button id="btn-zoom-reset" class="btn btn-zoom-label" type="button" title="Reset to 100% (Ctrl 0)">100%</button>
+            <button id="btn-zoom-in" class="btn" type="button" title="Zoom in (Ctrl +)">+</button>
+          </div>
+          <button id="btn-reload" class="btn btn-outline btn-icon" type="button" title="Refresh document" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+          </button>
+          <button id="btn-open-word" class="btn btn-outline" type="button" title="Open with default Word app" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              <polyline points="15 3 21 3 21 9"/>
+              <line x1="10" y1="14" x2="21" y2="3"/>
+            </svg>
+            <span>Word</span>
+          </button>
+          <button id="btn-reveal" class="btn btn-outline btn-icon" type="button" title="Reveal in folder" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="subbar" class="subbar hidden">
+        <div class="path-wrap">
+          <button id="file-path" class="file-path" type="button" title="Click to copy full path"></button>
+          <span id="file-size" class="file-size"></span>
+        </div>
+        <div class="subbar-actions">
+          <span id="toast" class="toast hidden"></span>
+        </div>
+      </div>
+    </header>
+
+    <main class="viewport">
+      <div id="empty-box" class="status-card hidden">
+        <p class="status-title">No .docx document loaded</p>
+        <p id="empty-desc" class="status-desc">Ask the agent to generate, edit, or preview any .docx file to view it directly here.</p>
+        <div id="recent-list" class="recent-list hidden"></div>
+      </div>
+
+      <div id="loading-box" class="status-card">
+        <div class="spinner"></div>
+        <p id="loading-title" class="status-title">Loading...</p>
+        <p id="loading-desc" class="status-desc">Fetching and rendering .docx offline</p>
+        <div class="skeleton-lines" aria-hidden="true">
+          <div class="skeleton-bar"></div>
+          <div class="skeleton-bar short"></div>
+          <div class="skeleton-bar"></div>
+        </div>
+      </div>
+
+      <div id="error-box" class="status-card error hidden">
+        <p class="status-title">Failed to load document</p>
+        <p id="error-message" class="status-desc"></p>
+        <button id="btn-retry" class="btn btn-primary" type="button">Retry</button>
+      </div>
+
+      <div id="stage">
+        <div id="scale-box">
+          <div id="doc-container"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>/*__JSZIP_INLINE__*/</script>
+  <script>/*__DOCX_PREVIEW_INLINE__*/</script>
+  <script>/*__APP_BUNDLE_INLINE__*/</script>
+</body>
+</html>

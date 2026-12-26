@@ -5,13 +5,13 @@
 </p>
 
 <p align="center">
-  <strong>Preview <code>.docx</code> files directly in AI desktop apps via an offline high-fidelity paginated Web viewer (<code>docx-preview.js</code>), 1:1 Word-rendered PNG pages, a vertically stitched long image, or static HTML — via MCP Server &amp; Agent Skills.</strong>
+  <strong>Preview <code>.docx</code> files natively inside AI desktop side panes via MCP Apps (<code>SEP-1865</code> + Antigravity <code>aux_pane</code>) with zero localhost HTTP ports — plus offline Web viewer, 1:1 Word-rendered PNG pages, vertically stitched long image, and static HTML.</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-0.2.1-0EA5E9" alt="Version 0.2.1" />
+  <img src="https://img.shields.io/badge/Version-0.3.0-0EA5E9" alt="Version 0.3.0" />
   <img src="https://img.shields.io/badge/Python-%3E%3D3.10-3776AB?logo=python&logoColor=white" alt="Python >= 3.10" />
-  <img src="https://img.shields.io/badge/MCP-Server-10B981" alt="MCP Server" />
+  <img src="https://img.shields.io/badge/MCP-App%20%28SEP--1865%29-10B981" alt="MCP App SEP-1865" />
   <img src="https://img.shields.io/badge/Agent-Skill-6366F1" alt="Agent Skill" />
   <img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" />
 </p>
@@ -20,7 +20,7 @@
 
 ## Why This Exists
 
-When an AI agent generates or edits a Word (`.docx`) document inside a desktop AI app (Antigravity, Claude Desktop, Cursor, etc.), the built-in preview pane typically shows **"Preview is not available"**, and clicking a local `.html` file often opens raw HTML source code instead of rendered pages.
+When an AI agent generates or edits a Word (`.docx`) document inside a desktop AI app (Antigravity, Claude Desktop, Cursor, etc.), the built-in preview pane typically shows **"Preview is not available"**, and opening local `.html` files often displays raw HTML source instead of rendered pages.
 
 ### Before → After
 
@@ -30,45 +30,51 @@ When an AI agent generates or edits a Word (`.docx`) document inside a desktop A
 
 ---
 
-## What's New in v0.2.0 (`mode="web"`)
+## What's New in v0.3.0: Native MCP App (`aux_pane` + Custom File Viewer)
 
-- **100% Offline, Zero Word Dependency**: Bundled with `jszip.min.js` and `docx-preview.min.js` for instant client-side `.docx` rendering on Windows, macOS, and Linux—no external CDN and no Microsoft Word installation required.
-- **Built-in Localhost Server & Clean Short URLs**: Starts a lightweight singleton daemon server bound strictly to `127.0.0.1` on an ephemeral port (`port=0`), returning a concise URL (`http://127.0.0.1:<port>/viewer?file=<token>`) with no noisy URL-encoded query strings.
-- **Unicode Filename via `X-Docx-Name` Header**: Sends the percent-encoded original filename in the `X-Docx-Name` response header on `GET /api/docx/<token>`, decoded cleanly in the viewer to display Chinese/Unicode filenames in the toolbar and browser tab title.
-- **Auto Fit-Width & Reading Controls**: Automatically fits page width to narrow sidebars via `ResizeObserver`, with **Fit Width**, zoom controls (`− / 100% / +`, `Ctrl + / - / 0`), **Refresh** (`Cache-Control: no-store`), page count badge, paper shadows, headers/footers, text selection/copy, and `Ctrl+F` search.
-- **Token-Scoped Security & Strict CSP**: Maps 128-bit random tokens (`secrets.token_urlsafe(16)`, LRU capped at 50) to validated `.docx` regular files (<= 50 MB, ZIP magic bytes, no symlinks), enforces strict `Host` header checks (`127.0.0.1`/`localhost`) and strict Content-Security-Policy on `/viewer` with `Cache-Control: no-store`.
+- **Click-to-Open `.docx` Custom File Viewer (`type: "file"`)**: Registers a dedicated `view_docx_file` entrypoint for `.docx` extensions so clicking any `.docx` file directly in Antigravity renders it natively in a side-pane tab via the host's opaque `antigravity-file://` resource (`resources/read`), with zero local HTTP ports and zero filesystem path exposure.
+- **Zero Localhost HTTP Ports (`mode="app"`, default)**: Serves a single bundled offline HTML resource (`ui://docx-preview/viewer.html`, ~700 KB) over MCP (`text/html;profile=mcp-app`). Calling `preview_docx(mode="app")` never opens any TCP port or background HTTP thread.
+- **Native Side-Pane Tab (`aux_pane`)**: In Antigravity, calling `preview_docx` automatically opens or refreshes a dedicated **Docx Preview** tab right inside the side pane—and you can also open it directly from the side pane **`+`** menu (showing recently previewed documents).
+- **Host Theme Sync & Polished Toolbar**: Syncs automatically with Antigravity light/dark theme variables (`applyHostStyleVariables`), featuring middle-truncated clickable file path (`~\...\parent\file.docx` with hover tooltip & click-to-copy `Copied` toast), top-center scaled **Fit Width** (`transform-origin: top center`, `ResizeObserver`), zoom controls (`− / 100% / +`, `Ctrl +/-/0`), **Refresh**, **Open in Word**, and **Reveal in Folder** (automatically hidden in opaque `file` mode).
+- **Trajectory-Safe Chunked Transfer**: `preview_docx` returns only lightweight metadata (`token`, `filename`, `path`, `size_bytes`), staying well under the 1 MiB trajectory cap; the isolated app iframe fetches the `.docx` payload on demand via a hidden app-only tool (`app_fetch_docx`, `visibility: ["app"]`) supporting files up to 50 MB (while `type: "file"` direct clicks smoothly handle files up to Antigravity's 10 MiB host resource limit).
+- **Hardened Security Boundary**:
+  - Shared `validate_docx_file()` enforces `.docx` suffix, ZIP magic header (`b"PK\x03\x04"`), regular files only (rejects symlinks), `<= 50 MB` limit, and TOCTOU re-validation on every read.
+  - 128-bit random tokens (`secrets.token_urlsafe(16)`) stored in a thread-safe LRU registry (max 50 entries).
+  - App-only tools (`app_fetch_docx`, `app_open_external`, `app_reveal_in_folder`) accept **only registered tokens**—never arbitrary paths and never `shell=True`.
+  - Runs inside Antigravity's isolated iframe with default `default-src 'none'` sandbox and zero `innerHTML` usage in app code.
 
-### Offline `web` Mode Architecture
+### Native MCP App Architecture (`aux_pane` & `type: "file"`)
 
 ```text
-Agent calls preview_docx(path, mode="web")
-   │
-   ▼
-web_server.py (daemon thread bound to 127.0.0.1:<ephemeral-port>)
-   ├── GET /viewer?file=<token>   ──▶ Serves bundled static/index.html
-   ├── GET /static/*.min.js       ──▶ Serves bundled jszip + docx-preview
-   └── GET /api/docx/<token>      ──▶ Validates token, streams .docx + X-Docx-Name header
-                                          │
-                                          ▼
-                            Browser docx.renderAsync() paginated rendering + Fit Width
+1) Chat Auto-Preview (aux_pane)                2) Click Any .docx File (type: "file")
+Agent calls preview_docx(path, mode="app")     User clicks *.docx -> view_docx_file({file})
+   │                                              │
+   ├──▶ Validates .docx + 128-bit LRU token       └──▶ Host provides opaque antigravity-file:// URI
+   └──▶ Returns lightweight structuredContent             │
+          │                                               │
+          ▼                                               ▼
+Antigravity Side Pane renders ui://docx-preview/viewer.html (sandboxed iframe, zero HTTP port)
+   ├── aux_pane: app_fetch_docx(token) / app_open_external / app_reveal_in_folder
+   └── file:     host resources/read(antigravity-file://...) + Refresh
 ```
 
 ---
 
 ## Preview Modes Comparison
 
-| Mode | Default | Requires Word | Engine | Best For |
-| :--- | :---: | :---: | :--- | :--- |
-| **`web`** | ✅ | No | Local HTTP + bundled `docx-preview.js` | Instant sidebar paginated reading, text copy, search, Fit Width & live Refresh |
-| **`png`** | — | Yes (Win/Mac) | `docx2pdf` + `PyMuPDF` (+ `Pillow`) | Pixel-exact 1:1 print layout checks, selective page export, stitched overview & image annotation |
-| **`html`** | — | No | `mammoth` | Exporting lightweight standalone static HTML (fallback) |
+| Mode | Default | Local HTTP Port | Requires Word | Engine | Best For |
+| :--- | :---: | :---: | :---: | :--- | :--- |
+| **`app`** | ✅ | **No** | No | MCP App (`ui://` + `docx-preview.js`) | Native Antigravity side-pane tab with theme sync, Fit Width, Refresh, Open in Word & Reveal in Folder |
+| **`web`** | — | `127.0.0.1` | No | Hardened `ThreadingHTTPServer` + CSP + `docx-preview.js` | Fallback browser preview for clients without MCP Apps support (Cursor, Claude Desktop, etc.) |
+| **`png`** | — | No | Yes (Win/Mac) | `docx2pdf` + `PyMuPDF` (+ `Pillow`) | Pixel-exact 1:1 print layout verification, selective page export & stitched long image |
+| **`html`** | — | No | No | `mammoth` | Exporting lightweight standalone static HTML (fallback) |
 
 ---
 
 ## Prerequisites
 
-- Python >= 3.10 and [`uv`](https://docs.astral.sh/uv/)
-- **Microsoft Word** is only required for `mode="png"` (`web` and `html` modes have zero Word dependency)
+- Python >= 3.10 and [`uv`](https://docs.astral.sh/uv/) (no Node.js needed at runtime; `app_viewer.html` is pre-bundled)
+- **Microsoft Word** is only required for `mode="png"` (`app`, `web`, and `html` modes need zero Word installation)
 
 ## Quick Start
 
@@ -84,11 +90,25 @@ Verify installation:
 uv run python -c "import docx_preview.server; print('OK')"
 ```
 
+*(Optional, frontend development only)* Rebuild `src/docx_preview/static/app_viewer.html`:
+
+```bash
+cd ui-src && npm install && npm run build
+```
+
 ---
 
-## MCP Client Configuration
+## MCP Client / Plugin Configuration
 
-Add the following to your MCP client configuration (e.g., Antigravity plugin `mcp_config.json`, Claude Desktop `claude_desktop_config.json`, or Cursor MCP settings), replacing the directory path with your local clone path:
+### Antigravity Plugin (Recommended)
+
+This repository ships a standard `plugin.json`, `mcp_config.json` (using `${PLUGIN_ROOT}`), `assets/logo.svg`, and `skills/docx-preview/SKILL.md`:
+
+```bash
+agy plugin validate --strict .
+```
+
+### Generic MCP Client (`mcp_config.json`)
 
 ```json
 {
@@ -106,32 +126,29 @@ Add the following to your MCP client configuration (e.g., Antigravity plugin `mc
 }
 ```
 
-> Windows example: `"C:/develop/P/docx-preview-mcp"` (forward slashes recommended to avoid JSON escaping issues).
-
-## Agent Skill Integration
-
-Copy `skills/docx-preview/` into your Agent Skills directory (or plugin `skills/` folder) alongside the MCP server above. Whenever an agent creates or edits a `.docx` document, it automatically calls `preview_docx(mode="web")` and returns a clean clickable Markdown link.
-
 ---
 
 ## MCP Tool Reference: `preview_docx`
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `file_path` | `string` | Required | Absolute or relative path to the `.docx` file |
-| `mode` | `"web" \| "png" \| "html"` | `"web"` | `web` for offline paginated viewer; `png` for 1:1 page/stitched images; `html` for static HTML |
-| `pages` | `list[int] \| null` | `null` | `png` mode only: 1-based page numbers (e.g., `[1, 7]`); omit for all pages |
+| `file_path` | `string \| null` | `null` | Path to `.docx` file (optional when launched from side-pane `+` button) |
+| `mode` | `"app" \| "web" \| "png" \| "html"` | `"app"` | `app` for native MCP App side pane; `web` for localhost short-URL fallback; `png` for 1:1 images; `html` for static HTML |
+| `pages` | `list[int] \| null` | `null` | `png` mode only: 1-based page numbers (e.g., `[1, 7]`) |
 | `stitch` | `boolean` | `false` | `png` mode only: also output a vertically stitched long PNG |
 | `dpi` | `integer` | `150` | `png` mode only: output DPI |
-| `out_dir` | `string \| null` | `null` | `png` / `html` mode only: output directory (defaults to `.preview/` next to the source file) |
+| `out_dir` | `string \| null` | `null` | `png` / `html` mode only: output directory (defaults to `.preview/` next to source file) |
 
-Example `web` mode response:
+Example `app` mode response:
 
 ```json
 {
   "ok": true,
-  "mode": "web",
-  "url": "http://127.0.0.1:59586/viewer?file=o7cKSf5zz3w"
+  "mode": "app",
+  "token": "fpOZPtshJy5eBn2ILTZ7ww",
+  "filename": "report.docx",
+  "path": "/path/to/report.docx",
+  "size_bytes": 42180
 }
 ```
 
@@ -158,13 +175,21 @@ docx-preview-mcp/
 ├── skills/
 │   └── docx-preview/
 │       └── SKILL.md
+├── ui-src/                     # Dev-only frontend source for app_viewer.html
+│   ├── package.json
+│   ├── build.mjs
+│   └── src/
+│       ├── template.html
+│       └── app.js
 └── src/
     └── docx_preview/
         ├── __init__.py
+        ├── security.py         # Shared .docx validation + 128-bit LRU token registry
         ├── converter.py
-        ├── server.py
-        ├── web_server.py
+        ├── server.py           # MCP tools + ui://docx-preview/viewer.html resource
+        ├── web_server.py       # Hardened localhost HTTP fallback (mode="web")
         └── static/
+            ├── app_viewer.html # Pre-bundled offline single-file MCP App
             ├── index.html
             ├── viewer.js
             ├── jszip.min.js
@@ -175,5 +200,5 @@ docx-preview-mcp/
 
 ## Credits & License
 
-- Client-side `.docx` rendering powered by [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) (MIT) and [JSZip](https://stuk.github.io/jszip/) (MIT).
+- Client-side `.docx` rendering powered by [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) (MIT), [JSZip](https://stuk.github.io/jszip/) (MIT), and [@modelcontextprotocol/ext-apps](https://github.com/modelcontextprotocol/ext-apps).
 - Licensed under the [MIT License](LICENSE).
