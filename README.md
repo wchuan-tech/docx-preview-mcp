@@ -30,6 +30,31 @@ When an AI agent generates or edits a Word (`.docx`) document inside a desktop A
 
 ---
 
+## Install in Antigravity (1-Minute Verification)
+
+Requires Python >= 3.10 and [`uv`](https://docs.astral.sh/uv/) (zero Node.js runtime dependency; Microsoft Word is only needed for optional `mode="png"`).
+
+```bash
+# Install directly from GitHub via Antigravity CLI
+agy plugin install https://github.com/wchuan-tech/docx-preview-mcp
+
+# (Optional) Verify plugin manifest & components strictly
+agy plugin validate --strict https://github.com/wchuan-tech/docx-preview-mcp
+```
+
+**Verify in 60 seconds**:
+1. Click any `.docx` file in your workspace — it opens natively in the side pane via the custom file viewer (`type: "file"`, zero local HTTP ports).
+2. Or ask the agent: *"Create a sample .docx report and preview it"* — `preview_docx(mode="app")` automatically opens/refreshes the **Docx Preview** side-pane tab with Fit Width, zoom, Refresh, Open in Word, and Reveal in Folder.
+
+## Security & Privacy
+
+- **100% Local & Offline**: All `.docx` parsing and rendering run locally inside Antigravity's sandboxed iframe (`default-src 'none'`). Zero external CDN requests, zero telemetry, and zero document uploads.
+- **Strict File Validation**: Every file access validates regular-file status (rejects symlinks), `.docx` extension, ZIP archive magic header (`PK\x03\x04`), and a 50 MB upper bound, with TOCTOU re-validation on every read.
+- **Token-Scoped OS Actions**: App-only tools (`app_fetch_docx`, `app_open_external`, `app_reveal_in_folder`) accept only 128-bit random LRU tokens (`secrets.token_urlsafe(16)`, max 50 entries)—never arbitrary file paths and never `shell=True`.
+- **Zero `innerHTML` XSS Surface**: All dynamic filenames, paths, page counts, and error states render strictly via `textContent` and `replaceChildren()`.
+
+---
+
 ## What's New in v0.3.0: Native MCP App (`aux_pane` + Custom File Viewer)
 
 - **Click-to-Open `.docx` Custom File Viewer (`type: "file"`)**: Registers a dedicated `view_docx_file` entrypoint for `.docx` extensions so clicking any `.docx` file directly in Antigravity renders it natively in a side-pane tab via the host's opaque `antigravity-file://` resource (`resources/read`), with zero local HTTP ports and zero filesystem path exposure.
@@ -105,6 +130,7 @@ cd ui-src && npm install && npm run build
 This repository ships a standard `plugin.json`, `mcp_config.json` (using `${PLUGIN_ROOT}`), `assets/logo.svg`, and `skills/docx-preview/SKILL.md`:
 
 ```bash
+agy plugin install https://github.com/wchuan-tech/docx-preview-mcp
 agy plugin validate --strict .
 ```
 

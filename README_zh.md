@@ -30,6 +30,31 @@
 
 ---
 
+## Antigravity 一键安装与 1 分钟验收
+
+前置仅需 Python >= 3.10 与 [`uv`](https://docs.astral.sh/uv/)（运行期无需 Node.js；仅可选 `mode="png"` 需要本机 Microsoft Word）：
+
+```bash
+# 通过 Antigravity CLI 一键从 GitHub 安装插件
+agy plugin install https://github.com/wchuan-tech/docx-preview-mcp
+
+# （可选）严格校验插件清单与组件
+agy plugin validate --strict https://github.com/wchuan-tech/docx-preview-mcp
+```
+
+**1 分钟快速验收**：
+1. 在工作区中直接点击任意 `.docx` 文件，即可通过 `type: "file"` 自定义文件视图在侧栏原生渲染（零本地 HTTP 端口）。
+2. 或在对话中输入“帮我生成一个示例 `.docx` 并预览”，`preview_docx(mode="app")` 将自动在右侧分屏打开/刷新 **Docx Preview** 标签页，并支持 Fit Width、缩放、刷新、用 Word 打开及定位文件夹。
+
+## 安全与隐私说明
+
+- **100% 本地离线**：所有 `.docx` 解析与渲染均在 Antigravity 隔离沙箱 iframe（默认 `default-src 'none'`）内本地完成，零外网 CDN 请求、零遥测、零云端上传。
+- **严格文件校验**：每次访问均强制校验常规文件（拒绝符号链接）、`.docx` 后缀、ZIP 魔数（`PK\x03\x04`）与 `<= 50 MB` 体积上限，并在读取期复检防范 TOCTOU。
+- **Token 隔离的本机动作**：App-only 工具（`app_fetch_docx`、`app_open_external`、`app_reveal_in_folder`）仅接受 128 位随机 LRU Token（最多 50 条），绝不接受任意路径、绝不使用 `shell=True`。
+- **零 `innerHTML` 防 XSS**：所有动态文件名、路径、页数与错误信息均使用 `textContent` 与 `replaceChildren()` 渲染。
+
+---
+
 ## v0.3.0 新特性：原生侧栏 MCP App（`aux_pane` + `type: "file"` 点击即看）
 
 - **直接点击 `.docx` 文件即看（`type: "file"` Custom File Viewer）**：额外注册专用文件视图入口 `view_docx_file`（声明 `extensions: [".docx"]`），在 Antigravity 中直接点击任意 `.docx` 文件即可在原生标签页中离线渲染（通过宿主不透明 `antigravity-file://` 资源读取，零端口、不暴露真实路径；超出宿主 10 MiB 限制时自动提示改用对话调用 `preview_docx` 支持高达 50 MB）。
@@ -104,6 +129,7 @@ cd ui-src && npm install && npm run build
 仓库根目录已包含标准 `plugin.json`、`mcp_config.json`（使用 `${PLUGIN_ROOT}`，无硬编码路径）、`assets/logo.svg` 与 `skills/docx-preview/SKILL.md`：
 
 ```bash
+agy plugin install https://github.com/wchuan-tech/docx-preview-mcp
 agy plugin validate --strict .
 ```
 
